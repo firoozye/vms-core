@@ -1,0 +1,62 @@
+{
+  "pessimistic": {
+    "n_cancels": 840044,
+    "position_mae_shares": 8.345355033874512,
+    "position_mae_frac_of_queue": 0.0722857192158699,
+    "position_err_p90_frac": 0.2469135820865631,
+    "ahead_at_own_fill_frac": 0.056931637907276476,
+    "brier": 0.24715679744732405,
+    "logloss": 3.414604926643761,
+    "base_rate_ahead": 0.24715729176090775
+  },
+  "proportional": {
+    "n_cancels": 840044,
+    "position_mae_shares": 14.382895469665527,
+    "position_mae_frac_of_queue": 0.10214182734489441,
+    "position_err_p90_frac": 0.36086133122444153,
+    "ahead_at_own_fill_frac": 0.016268972111077248,
+    "brier": 0.14949376620487198,
+    "logloss": 0.47003392229591456,
+    "base_rate_ahead": 0.24715729176090775
+  },
+  "optimistic": {
+    "n_cancels": 840044,
+    "position_mae_shares": 19.06317901611328,
+    "position_mae_frac_of_queue": 0.1264352649450302,
+    "position_err_p90_frac": 0.5,
+    "ahead_at_own_fill_frac": 0.004197540658163739,
+    "brier": 0.7528412025546758,
+    "logloss": 10.400906631299359,
+    "base_rate_ahead": 0.24715729176090775
+  },
+  "power2": {
+    "n_cancels": 840044,
+    "position_mae_shares": 13.899275779724121,
+    "position_mae_frac_of_queue": 0.09783336520195007,
+    "position_err_p90_frac": 0.35249993205070496,
+    "ahead_at_own_fill_frac": 0.019549804993673512,
+    "brier": 0.16268207265702214,
+    "logloss": 0.6702640712272536,
+    "base_rate_ahead": 0.24715729176090775
+  },
+  "power3": {
+    "n_cancels": 840044,
+    "position_mae_shares": 13.632838249206543,
+    "position_mae_frac_of_queue": 0.09574214369058609,
+    "position_err_p90_frac": 0.3479955494403839,
+    "ahead_at_own_fill_frac": 0.02084326267638227,
+    "brier": 0.17234550690358125,
+    "logloss": 0.9110155932747823,
+    "base_rate_ahead": 0.24715729176090775
+  },
+  "log": {
+    "n_cancels": 840044,
+    "position_mae_shares": 14.289080619812012,
+    "position_mae_frac_of_queue": 0.10365661233663559,
+    "position_err_p90_frac": 0.3696187734603882,
+    "ahead_at_own_fill_frac": 0.018201720982408506,
+    "brier": 0.13427840398283886,
+    "logloss": 0.5794955436573491,
+    "base_rate_ahead": 0.24715729176090775
+  }
+}

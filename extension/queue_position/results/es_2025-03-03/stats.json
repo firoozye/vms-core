@@ -1,0 +1,8 @@
+{
+  "probes": 64632,
+  "cancels": 959982,
+  "share_cancels_ahead": 0.12283042807052633,
+  "phi_trades_from_ahead": 0.9794501558150625,
+  "mean_level_volume": 34.67838156919659,
+  "mean_spread_ticks": 1.0656661695002472
+}

@@ -1,0 +1,11 @@
+{
+  "dropped": "log_size",
+  "n_cancels": 2338670,
+  "position_mae_shares": 55.359947204589844,
+  "position_mae_frac_of_queue": 0.04383138567209244,
+  "position_err_p90_frac": 0.12446772307157516,
+  "ahead_at_own_fill_frac": 0.09696833108714838,
+  "brier": 0.052308437369567286,
+  "logloss": 0.1822247628990309,
+  "base_rate_ahead": 0.28754847840866815
+}

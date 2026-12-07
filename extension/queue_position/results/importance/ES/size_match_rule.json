@@ -1,0 +1,13 @@
+{
+  "p_matched": 0.05930502030897376,
+  "p_unmatched": 0.8303576876609351,
+  "share_matched": 0.9184593217066992,
+  "n_cancels": 959982,
+  "position_mae_shares": 2.723508834838867,
+  "position_mae_frac_of_queue": 0.07582914084196091,
+  "position_err_p90_frac": 0.20000000298023224,
+  "ahead_at_own_fill_frac": 0.13822434321216848,
+  "brier": 0.0645588383923868,
+  "logloss": 0.24912616726366463,
+  "base_rate_ahead": 0.12283042807052633
+}

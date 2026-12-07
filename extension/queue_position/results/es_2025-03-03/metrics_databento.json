@@ -1,0 +1,75 @@
+{
+  "powerk=-0.8,trades=cancels,expectation": {
+    "n_cancels": 959982,
+    "position_mae_shares": 2.4870917797088623,
+    "position_mae_frac_of_queue": 0.07690440863370895,
+    "position_err_p90_frac": 0.18683400750160217,
+    "ahead_at_own_fill_frac": 0.46831855577302917,
+    "brier": 0.06436618799796935,
+    "logloss": 0.2562034981453722,
+    "base_rate_ahead": 0.12283042807052633
+  },
+  "powerk=-0.8,expectation": {
+    "n_cancels": 959982,
+    "position_mae_shares": 1.8943217992782593,
+    "position_mae_frac_of_queue": 0.057424262166023254,
+    "position_err_p90_frac": 0.14224283397197723,
+    "ahead_at_own_fill_frac": 0.18888526302091008,
+    "brier": 0.06374055919922442,
+    "logloss": 0.25460416140806924,
+    "base_rate_ahead": 0.12283042807052633
+  },
+  "powerk=-0.8,trades=cancels,mc_median": {
+    "position_mae_shares": 2.526095151901245,
+    "position_mae_frac_of_queue": 0.07762601971626282,
+    "position_err_p90_frac": 0.19354838132858276,
+    "nsims": 25
+  },
+  "powerk=-0.95,trades=cancels,expectation": {
+    "n_cancels": 959982,
+    "position_mae_shares": 3.5651323795318604,
+    "position_mae_frac_of_queue": 0.10232485085725784,
+    "position_err_p90_frac": 0.2541792094707489,
+    "ahead_at_own_fill_frac": 0.48771779527281134,
+    "brier": 0.07340834030170065,
+    "logloss": 0.5626959765225972,
+    "base_rate_ahead": 0.12283042807052633
+  },
+  "powerk=-0.95,expectation": {
+    "n_cancels": 959982,
+    "position_mae_shares": 2.7545182704925537,
+    "position_mae_frac_of_queue": 0.07761303335428238,
+    "position_err_p90_frac": 0.2004062980413437,
+    "ahead_at_own_fill_frac": 0.24758634264615115,
+    "brier": 0.07157410298239957,
+    "logloss": 0.5448337939126807,
+    "base_rate_ahead": 0.12283042807052633
+  },
+  "powerk=-0.95,trades=cancels,mc_median": {
+    "position_mae_shares": 3.5798091888427734,
+    "position_mae_frac_of_queue": 0.1028631329536438,
+    "position_err_p90_frac": 0.25581395626068115,
+    "nsims": 25
+  },
+  "tuned": {
+    "k": -0.8,
+    "train_mae_frac_by_k": {
+      "0.0": 0.17802847921848297,
+      "-0.4": 0.12701599299907684,
+      "-0.6": 0.08295515179634094,
+      "-0.8": 0.05701400339603424,
+      "-0.9": 0.06562134623527527,
+      "-0.95": 0.0726725235581398,
+      "-0.98": 0.0756087377667427,
+      "-0.99": 0.07606629282236099
+    },
+    "n_cancels": 959982,
+    "position_mae_shares": 1.8943217992782593,
+    "position_mae_frac_of_queue": 0.057424262166023254,
+    "position_err_p90_frac": 0.14224283397197723,
+    "ahead_at_own_fill_frac": 0.18888526302091008,
+    "brier": 0.06374055919922442,
+    "logloss": 0.25460416140806924,
+    "base_rate_ahead": 0.12283042807052633
+  }
+}

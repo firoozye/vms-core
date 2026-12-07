@@ -4,3 +4,6 @@ _build/
 *.vos
 *.glob
 .*.aux
+*.npz
+__pycache__/
+*.pyc

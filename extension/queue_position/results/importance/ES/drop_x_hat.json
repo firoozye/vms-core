@@ -1,0 +1,11 @@
+{
+  "dropped": "x_hat",
+  "n_cancels": 959982,
+  "position_mae_shares": 1.9015953540802002,
+  "position_mae_frac_of_queue": 0.05351264029741287,
+  "position_err_p90_frac": 0.13663563132286072,
+  "ahead_at_own_fill_frac": 0.0961460898557518,
+  "brier": 0.05430372202978123,
+  "logloss": 0.19313328726009588,
+  "base_rate_ahead": 0.12283042807052633
+}

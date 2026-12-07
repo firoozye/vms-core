@@ -12,6 +12,7 @@ This is a subset of the core work by begun as a project with https://github.com/
   * `mm_utils`: Slicing/pricing utility helpers.
 * **`proof/`**: Mathematical specification and inductive correctness proofs in Rocq (Coq).
 * **`test/`**: Pure OCaml unit tests validating boundary quoter execution.
+* **`extension/queue_position/`**: Standalone L2 queue-position estimation extension (unverified research code, separate from the verified core).
 
 ## Building the OCaml Library
 
@@ -62,3 +63,48 @@ To run full simulations, you can obtain free, high-density Level 3 LOBSTER data 
    ```bash
    python3 scripts/csv_to_tvms.py message.csv orderbook.csv data.tvms
    ```
+
+## Extension: L2 Queue-Position Estimation (`extension/queue_position/`)
+
+This extension provides nanosecond online L2 queue-position estimators trained on L3 ground-truth labels via DAgger, without depending on the full private VMS repository. It is **unverified empirical/ML research code** and is kept separate from the verified core in `lib/` and `proof/`.
+
+### Layout
+
+* **`ocaml/`**: Zero-allocation `Queue_estimator` library (`lib/queue_estimator.ml`), unit test (`test/test_queue_estimator.ml`), and replay benchmark (`bench/bench_queue_estimator.ml`). Supports both cancel models (`Pessimistic`, `Proportional`, `Optimistic`, `Size_match`, `Table`, `Logistic`, `Rff`, `Mlp`) and trade-print models (`Visible_fifo`, `Phi_const`, `Depth_match`, `Print_logistic`, `Print_mlp`).
+* **`python/`**: Standalone LOBSTER L3-to-L2 probe labeller (`lobster_labels.py`), DAgger training and evaluation (`estimators.py`, `universality.py`), and parameter exporter (`export_params_txt.py`).
+* **`weights/aapl_2026-08/`**: Pre-trained AAPL model weights (`params.json`, `params.txt`) that transfer across US equities and ES futures.
+* **`results/`**: Aggregate evaluation metrics (`metrics*.json`, `universality.csv`). No licensed market data or per-event sample files are included.
+
+### Building and Testing the Extension
+
+From the `vms-core/` root:
+
+```bash
+# Build both vms-core and the queue_position extension
+dune build
+
+# Run the queue-position unit tests
+dune exec extension/queue_position/ocaml/test/test_queue_estimator.exe
+
+# Run the OCaml replay benchmark on a labelled LOBSTER CSV
+dune exec extension/queue_position/ocaml/bench/bench_queue_estimator.exe -- \
+  <labels.csv> extension/queue_position/weights/aapl_2026-08/params.txt 5
+```
+
+### Running the Python Pipeline on LOBSTER Data
+
+```bash
+pip install -r extension/queue_position/python/requirements.txt
+
+# 1. Generate L3->L2 probe labels from a LOBSTER message CSV
+python3 extension/queue_position/python/lobster_labels.py \
+  <message.csv> labels.csv
+
+# 2. Train via DAgger rollouts and evaluate on held-out days
+python3 extension/queue_position/python/estimators.py \
+  --train <train_labels.csv> --test <test_labels.csv> --out results_out/
+
+# 3. Export fitted weights to plain text for the OCaml estimator
+python3 extension/queue_position/python/export_params_txt.py \
+  results_out/params.json params.txt
+```

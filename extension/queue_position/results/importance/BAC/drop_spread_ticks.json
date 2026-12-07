@@ -1,0 +1,11 @@
+{
+  "dropped": "spread_ticks",
+  "n_cancels": 2338670,
+  "position_mae_shares": 53.997554779052734,
+  "position_mae_frac_of_queue": 0.042660389095544815,
+  "position_err_p90_frac": 0.12026349827647209,
+  "ahead_at_own_fill_frac": 0.098298014329254,
+  "brier": 0.05262957367627984,
+  "logloss": 0.1843200805029089,
+  "base_rate_ahead": 0.28754847840866815
+}

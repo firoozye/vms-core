@@ -1,0 +1,4 @@
+(executable
+ (name bench_queue_estimator)
+ (modules bench_queue_estimator)
+ (libraries queue_estimator unix))
