@@ -1044,7 +1044,7 @@ def main(argv=None):
         "--cancel-params",
         default=os.path.join(
             os.path.dirname(os.path.abspath(__file__)),
-            "results/aapl_2026-08/params.json",
+            "../weights/aapl_2026-08/params.json",
         ),
     )
     ap.add_argument("--cancel-model", default="mlp16")

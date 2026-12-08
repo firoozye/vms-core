@@ -189,7 +189,7 @@ def main(argv=None):
         "--cap", type=int, default=300_000, help="training cancels per model"
     )
     ap.add_argument(
-        "--aapl-params", default=os.path.join(HERE, "results/aapl_2026-08/params.json")
+        "--aapl-params", default=os.path.join(HERE, "../weights/aapl_2026-08/params.json")
     )
     ap.add_argument(
         "--stage",

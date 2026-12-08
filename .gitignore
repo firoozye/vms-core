@@ -5,5 +5,13 @@ _build/
 *.glob
 .*.aux
 *.npz
+*.tvms
+*.dbn
+*.dbn.zst
+data/
+labels*.csv
+*.csv
+!test/*_mock.csv
+!extension/queue_position/results/l10_universality/universality.csv
 __pycache__/
 *.pyc
