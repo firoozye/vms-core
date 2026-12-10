@@ -55,17 +55,27 @@ def train(P, make, passes, cap, rng):
 
 
 def stats(files):
-    cols = ["kind", "q_level", "label", "best_bid", "best_ask", "ahead", "probe"]
+    cols = ["t_ns", "kind", "q_level", "label", "best_bid", "best_ask", "ahead", "probe"]
     df = pd.concat(pd.read_csv(f, usecols=cols) for f in files)
     c = df[df.kind == "C"]
     tr = df[df.kind == "T"]
+    valid_q = df[
+        (df.best_bid > 0) & (df.best_ask < 1_000_000_000) & (df.best_ask > df.best_bid)
+    ]
+    mid = (valid_q.best_ask + valid_q.best_bid) / 2e4
+    m_sorted = valid_q.sort_values("t_ns")
+    mid_ret = ((m_sorted.best_ask + m_sorted.best_bid) / 2e4).pct_change().dropna()
     return {
         "phi_trades_from_ahead": float(tr.label.mean()) if len(tr) else None,
-        "mean_spread_ticks": float(((df.best_ask - df.best_bid) / E.TICK).mean()),
+        "mean_spread_ticks": float(((valid_q.best_ask - valid_q.best_bid) / E.TICK).mean())
+        if len(valid_q)
+        else None,
         "mean_level_volume": float(df.q_level.mean()),
         "share_cancels_ahead": float(c.label.mean()) if len(c) else None,
+        "cancel_to_trade_ratio": float(len(c) / max(1, len(tr))),
+        "realised_vol_step": float(mid_ret.std()) if len(mid_ret) > 1 else None,
         "probes": int(df.probe.nunique()),
-        "mean_mid_dollars": float(((df.best_ask + df.best_bid) / 2e4).mean()),
+        "mean_mid_dollars": float(mid.mean()) if len(mid) else None,
     }
 
 

@@ -241,7 +241,9 @@ class Table:
             + int(np.searchsorted(self.DIST_BINS, f[5]))
         )
 
-    def fit(self, X, y, strength=20.0):
+    def fit(self, X, y, strength=20.0, sample_weight=None):
+        if sample_weight is not None:
+            X, y = _resample_weighted(X, y, sample_weight)
         n = 6 * 2 * 3 * 3
         idx = np.array([self._idx(f) for f in X])
         pos = np.bincount(idx, weights=y, minlength=n)
@@ -262,6 +264,17 @@ class Table:
         }
 
 
+def _resample_weighted(X, y, sample_weight, seed=0):
+    w = np.asarray(sample_weight, dtype=np.float64)
+    w = np.maximum(w, 0.0)
+    s = w.sum()
+    if s <= 0.0:
+        return X, y
+    rng = np.random.default_rng(seed)
+    idx = rng.choice(len(y), size=len(y), replace=True, p=w / s)
+    return X[idx], y[idx]
+
+
 class Linear:
     """Logistic regression on standardised features.
 
@@ -278,7 +291,7 @@ class Linear:
             [Z, math.sqrt(2.0 / self.rff_dim) * np.cos(Z @ self.W + self.b)]
         )
 
-    def fit(self, X, y):
+    def fit(self, X, y, sample_weight=None):
         from sklearn.linear_model import LogisticRegression
 
         self.mu = X.mean(0)
@@ -290,7 +303,9 @@ class Linear:
                 0, math.sqrt(2 * self.gamma), (Z.shape[1], self.rff_dim)
             )
             self.b = rng.uniform(0, 2 * math.pi, self.rff_dim)
-        m = LogisticRegression(C=1.0, max_iter=2000).fit(self._phi(Z), y)
+        m = LogisticRegression(C=1.0, max_iter=2000).fit(
+            self._phi(Z), y, sample_weight=sample_weight
+        )
         self.w = m.coef_[0]
         self.c = float(m.intercept_[0])
         return self
@@ -319,9 +334,11 @@ class Linear:
 class TinyMLP:
     name = "mlp16"
 
-    def fit(self, X, y):
+    def fit(self, X, y, sample_weight=None):
         from sklearn.neural_network import MLPClassifier
 
+        if sample_weight is not None:
+            X, y = _resample_weighted(X, y, sample_weight)
         self.mu = X.mean(0)
         self.sd = X.std(0) + 1e-9
         m = MLPClassifier(
@@ -389,6 +406,7 @@ def rollout(P: Probes, model, record=False, prints=None, feed="event"):
     X = np.zeros((n_c, len(FEATURES)), np.float32)
     Y = np.zeros(n_c, np.float32)
     Pr = np.zeros(n_c, np.float32)
+    W = np.zeros(n_c, np.float32)
     err_abs = np.zeros(n_e, np.float32)
     err_rel = np.zeros(n_e, np.float32)
     fill_err = []
@@ -507,6 +525,7 @@ def rollout(P: Probes, model, record=False, prints=None, feed="event"):
                 X[ic] = f
                 Y[ic] = label[r]
                 Pr[ic] = p
+                W[ic] = dr / others
                 ic += 1
                 a_hat -= p * dr
                 if match:
@@ -525,6 +544,7 @@ def rollout(P: Probes, model, record=False, prints=None, feed="event"):
         "X": X[:ic],
         "y": Y[:ic].astype(float),
         "p": Pr[:ic].astype(float),
+        "w": W[:ic].astype(float),
         "err_abs": err_abs[:ie],
         "err_rel": err_rel[:ie],
         "fill_err": np.array(fill_err),
@@ -551,7 +571,212 @@ def metrics(res):
         out["brier"] = float(np.mean((p - y) ** 2))
         out["logloss"] = float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
         out["base_rate_ahead"] = float(y.mean())
+        if "X" in res and len(res["X"]) == len(y):
+            x0 = res["X"][:, 0]
+            interior = (x0 > 0.0) & (x0 < 0.9999)
+            out["frac_boundary"] = float(1.0 - interior.mean())
+            if interior.any():
+                yi, pi = y[interior], p[interior]
+                out["brier_interior"] = float(np.mean((pi - yi) ** 2))
+                out["logloss_interior"] = float(
+                    -np.mean(yi * np.log(pi) + (1 - yi) * np.log(1 - pi))
+                )
     return out
+
+
+def simulate_execution_is(
+    P: Probes,
+    cancel_model,
+    print_model=None,
+    queue_thresh=0.25,
+    wait_ms=2000.0,
+    feed="event",
+):
+    """Evaluate a queue-aware passive-or-cross child-order policy in ticks vs.
+    arrival mid-price m_0.
+
+    Each probe rests passively at its limit price p_lim. After wait_ms, if the
+    estimator's fraction ahead a_hat / (Q - s) still exceeds queue_thresh (or if
+    the touch has moved away while a_hat > 0), the policy cancels and crosses at
+    the prevailing opposite quote. Returns mean implementation shortfall (ticks),
+    passive fill rate, cross rate, and mean wait time (ms).
+    """
+    kind, d, q, size = P.kind.tolist(), P.d.tolist(), P.q.tolist(), P.size.tolist()
+    t, side, bbv, bav = P.t.tolist(), P.side.tolist(), P.bbv.tolist(), P.bav.tolist()
+    spread, dist = P.spread.tolist(), P.dist.tolist()
+    starts = P.starts.tolist()
+    is_ticks, passive_fills, crosses, waits_ms = [], 0, 0, []
+    wait_ns = wait_ms * 1e6
+    for s0, e in zip(starts[:-1], starts[1:]):
+        a_hat, pending, pending_vol, t_join = 0.0, [], 0, t[s0]
+        # Signed offset from p_lim to mid at join: (dist + spread/2) for buy,
+        # -(dist + spread/2) for sell? In both cases, side * (p_lim - mid_r) =
+        # -(dist[r] + 0.5 * spread[r]) and side * (opp_quote_r - p_lim) =
+        # dist[r] + spread[r].
+        m0_off = dist[s0] + 0.5 * spread[s0]
+        done = False
+        for r in range(s0, e):
+            k = kind[r]
+            if k == 0:
+                a_hat, t_join = float(q[r]), t[r]
+                continue
+            if k == 4:  # filled passively at p_lim
+                is_ticks.append((-m0_off) / TICK)
+                passive_fills += 1
+                waits_ms.append((t[r] - t_join) / 1e6)
+                done = True
+                break
+            if k in (5, 6, 7):  # cancelled / left window / end of day -> cross
+                opp_off = dist[r] + spread[r]
+                is_ticks.append((opp_off - m0_off) / TICK)
+                crosses += 1
+                waits_ms.append((t[r] - t_join) / 1e6)
+                done = True
+                break
+            others = max(1, q[r] - size[r])
+            dr = d[r]
+            bv, av = (bbv[r], bav[r]) if side[r] == 1 else (bav[r], bbv[r])
+            if k in (2, 8):
+                if k == 8 and print_model is None:
+                    continue
+                if print_model is None:
+                    p = getattr(cancel_model, "phi", 1.0)
+                else:
+                    matched = (0.0 if k == 8 else 1.0) if feed == "event" else 0.5
+                    pf = (
+                        a_hat / others,
+                        dr / max(1, q[r]),
+                        math.log1p(dr),
+                        math.log1p(q[r]),
+                        matched,
+                        math.log1p((t[r] - t_join) / 1e6),
+                        (bv - av) / max(1, bv + av),
+                        min(10.0, spread[r] / TICK),
+                        float(dr % 100 == 0),
+                        min(10.0, max(-2.0, dist[r] / TICK)),
+                    )
+                    p = print_model.p(pf)
+                q_after = q[r] - dr if k == 2 else q[r]
+                a_hat = min(max(0.0, a_hat - p * dr), max(0.0, float(q_after - size[r])))
+            elif k == 1:
+                if len(pending) >= PENDING_CAP:
+                    pending.pop(0)
+                pending.append(dr)
+                pending_vol += dr
+                q_after = q[r] + dr
+                a_hat = min(a_hat, max(0.0, float(q_after - size[r])))
+            elif k == 3:
+                f = _cancel_features(
+                    a_hat, others, dr, pending, pending_vol, q[r],
+                    dist[r], t[r], t_join, bv, av, spread[r], size[r],
+                )
+                a_hat = min(
+                    max(0.0, a_hat - cancel_model.p(f) * dr),
+                    max(0.0, float(q[r] - dr - size[r])),
+                )
+                if f[1]:
+                    pending.remove(dr)
+                    pending_vol -= dr
+                q_after = q[r] - dr
+            else:
+                q_after = q[r]
+            others_after = max(1, q_after - size[r])
+            elapsed = t[r] - t_join
+            if elapsed >= wait_ns and (
+                a_hat / others_after > queue_thresh or (dist[r] > 0 and a_hat > 0.0)
+            ):
+                opp_off = dist[r] + spread[r]
+                is_ticks.append((opp_off - m0_off) / TICK)
+                crosses += 1
+                waits_ms.append(elapsed / 1e6)
+                done = True
+                break
+        if not done:
+            r = e - 1
+            opp_off = dist[r] + spread[r]
+            is_ticks.append((opp_off - m0_off) / TICK)
+            crosses += 1
+            waits_ms.append((t[r] - t_join) / 1e6)
+    n = max(1, len(is_ticks))
+    return {
+        "orders": int(len(is_ticks)),
+        "mean_is_ticks": float(np.mean(is_ticks)) if is_ticks else 0.0,
+        "passive_fill_rate": float(passive_fills / n),
+        "cross_rate": float(crosses / n),
+        "mean_wait_ms": float(np.mean(waits_ms)) if waits_ms else 0.0,
+    }
+
+
+def conflate_snapshots(P: Probes, window_ms: float) -> Probes:
+    """Coalesce consecutive add/cancel/trade events for each probe into net depth
+    changes per [window_ms] snapshot bucket, to measure how snapshot L2 feeds
+    degrade event-by-event size matching."""
+    if window_ms <= 0.0:
+        return P
+    win_ns = int(window_ms * 1e6)
+    kind, d, q, size = P.kind.tolist(), P.d.tolist(), P.q.tolist(), P.size.tolist()
+    ahead, label, t = P.ahead.tolist(), P.label.tolist(), P.t.tolist()
+    side, bbv, bav = P.side.tolist(), P.bbv.tolist(), P.bav.tolist()
+    spread, dist = P.spread.tolist(), P.dist.tolist()
+    starts = P.starts.tolist()
+
+    out_rows = []
+    new_starts = []
+    for s0, e in zip(starts[:-1], starts[1:]):
+        new_starts.append(len(out_rows))
+        r = s0
+        while r < e:
+            k = kind[r]
+            if k not in (1, 2, 3):
+                out_rows.append(
+                    (k, d[r], q[r], size[r], ahead[r], label[r], t[r],
+                     side[r], bbv[r], bav[r], spread[r], dist[r])
+                )
+                r += 1
+                continue
+            bucket = t[r] // win_ns
+            q0 = q[r]
+            net_dv = 0
+            net_ahead_dv = 0
+            last = r
+            while r < e and kind[r] in (1, 2, 3) and (t[r] // win_ns) == bucket:
+                if kind[r] == 1:
+                    net_dv += d[r]
+                else:
+                    net_dv -= d[r]
+                    if label[r] == 1:
+                        net_ahead_dv += d[r]
+                last = r
+                r += 1
+            if net_dv > 0:
+                out_rows.append(
+                    (1, net_dv, q0, size[last], ahead[last], -1, t[last],
+                     side[last], bbv[last], bav[last], spread[last], dist[last])
+                )
+            elif net_dv < 0:
+                abs_dv = -net_dv
+                lbl = 1 if net_ahead_dv > (abs_dv // 2) else 0
+                out_rows.append(
+                    (3, abs_dv, q0, size[last], ahead[last], lbl, t[last],
+                     side[last], bbv[last], bav[last], spread[last], dist[last])
+                )
+    new_starts.append(len(out_rows))
+    cols = list(zip(*out_rows)) if out_rows else [[] for _ in range(12)]
+    return Probes(
+        starts=np.array(new_starts, dtype=np.int64),
+        kind=np.array(cols[0], dtype=np.int8),
+        d=np.array(cols[1], dtype=np.int32),
+        q=np.array(cols[2], dtype=np.int32),
+        size=np.array(cols[3], dtype=np.int32),
+        ahead=np.array(cols[4], dtype=np.int32),
+        label=np.array(cols[5], dtype=np.int8),
+        t=np.array(cols[6], dtype=np.int64),
+        side=np.array(cols[7], dtype=np.int8),
+        bbv=np.array(cols[8], dtype=np.int32),
+        bav=np.array(cols[9], dtype=np.int32),
+        spread=np.array(cols[10], dtype=np.int32),
+        dist=np.array(cols[11], dtype=np.int32),
+    )
 
 
 class PowerK:
@@ -1007,6 +1232,11 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--passes", type=int, default=3)
     ap.add_argument(
+        "--weight-by-impact",
+        action="store_true",
+        help="weight cancel training rows by d/(Q - s) to match position error",
+    )
+    ap.add_argument(
         "--theta-phi-grid",
         action="store_true",
         help="evaluate the (theta, phi) rule family on --test only",
@@ -1160,11 +1390,11 @@ def main(argv=None):
     t0 = time.time()
     rng = np.random.default_rng(0)
 
-    def cap(X, y, n):
+    def cap(X, y, w, n):
         if len(y) <= n:
-            return X, y
+            return X, y, w
         i = rng.choice(len(y), n, replace=False)
-        return X[i], y[i]
+        return X[i], y[i], w[i]
 
     tr = load(a.train)
     print(
@@ -1180,15 +1410,19 @@ def main(argv=None):
     }
     fitted = {}
     for name, make in makers.items():
-        X_all, y_all = [], []
+        X_all, y_all, w_all = [], [], []
         model = Rule("proportional")
         for k in range(a.passes):  # DAgger-style passes
             r = rollout(tr, model)
-            Xk, yk = cap(r["X"], r["y"], a.max_train // a.passes)
+            Xk, yk, wk = cap(r["X"], r["y"], r["w"], a.max_train // a.passes)
             X_all.append(Xk)
             y_all.append(yk)
+            w_all.append(wk)
+            sw = np.concatenate(w_all) if a.weight_by_impact else None
             model = make().fit(
-                np.vstack(X_all).astype(np.float64), np.concatenate(y_all)
+                np.vstack(X_all).astype(np.float64),
+                np.concatenate(y_all),
+                sample_weight=sw,
             )
             print(
                 f"  {name} pass {k}: {len(yk):,} cancels ({time.time() - t0:.0f}s)",

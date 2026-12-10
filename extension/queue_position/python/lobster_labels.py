@@ -66,11 +66,12 @@ def sampled(rate: int, oid: int) -> bool:
 
 
 class Probe:
-    __slots__ = ("pid", "side", "price", "size", "prio", "ahead")
+    __slots__ = ("pid", "side", "price", "size", "prio", "ahead", "pending")
 
     def __init__(self, pid, side, price, size, prio, ahead):
         self.pid, self.side, self.price, self.size = pid, side, price, size
         self.prio, self.ahead = prio, ahead
+        self.pending: list[tuple[int, int]] = []  # (order_id, size) for L3 match attribution
 
 
 class Book:
@@ -183,6 +184,9 @@ def run(
         "probe_fill_with_ahead": 0,
         "unknown_order": 0,
         "join_not_at_back": 0,
+        "size_match_total": 0,
+        "size_match_exact_oid": 0,
+        "size_match_coincidental": 0,
     }
     n_probes = 0
 
@@ -224,6 +228,9 @@ def run(
             if lvl:
                 for p in lvl:
                     emit(p, t, "A", sz, q_before, -1)
+                    if len(p.pending) >= 32:
+                        p.pending.pop(0)
+                    p.pending.append((i, sz))
                     if (i if priority == "id" else k) < p.prio:
                         p.ahead += sz  # displayed late but entered earlier: goes ahead
             pr = i if priority == "id" else k
@@ -284,6 +291,15 @@ def run(
                 else:
                     label = 1 if tprio < p.prio else 0
                     emit(p, t, "C", d, q_before, label)
+                    for idx_m, (m_oid, m_sz) in enumerate(p.pending):
+                        if m_sz == d:
+                            p.pending.pop(idx_m)
+                            anomalies["size_match_total"] += 1
+                            if m_oid == i:
+                                anomalies["size_match_exact_oid"] += 1
+                            else:
+                                anomalies["size_match_coincidental"] += 1
+                            break
                     if label:
                         p.ahead -= d
                 if p.ahead < 0:

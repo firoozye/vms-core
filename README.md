@@ -72,6 +72,7 @@ This extension provides nanosecond online L2 queue-position estimators trained o
 
 * **`ocaml/`**: Zero-allocation `Queue_estimator` library (`lib/queue_estimator.ml`), unit test (`test/test_queue_estimator.ml`), and replay benchmark (`bench/bench_queue_estimator.ml`). Supports both cancel models (`Pessimistic`, `Proportional`, `Optimistic`, `Size_match`, `Table`, `Logistic`, `Rff`, `Mlp`) and trade-print models (`Visible_fifo`, `Phi_const`, `Depth_match`, `Print_logistic`, `Print_mlp`).
 * **`python/`**: Standalone LOBSTER L3-to-L2 probe labeller (`lobster_labels.py`), DAgger training and evaluation (`estimators.py`, `universality.py`), and parameter exporter (`export_params_txt.py`).
+* **`scripts/`**: LOBSTER data utilities (`request_lobster.py`, `download_lobster.py`, `batch_lobster.py`, `label_archive.sh`) using the user's own `LOBSTER_USER` / `LOBSTER_PWD` credentials (see [scripts/README.md](extension/queue_position/scripts/README.md) for the step-by-step pipeline).
 * **`weights/aapl_2026-08/`**: Pre-trained AAPL model weights (`params.json`, `params.txt`) that transfer across US equities and ES futures.
 * **`results/`**: Aggregate evaluation metrics (`metrics*.json`, `universality.csv`). No licensed market data or per-event sample files are included.
 
